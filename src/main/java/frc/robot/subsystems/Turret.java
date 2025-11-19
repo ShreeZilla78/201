@@ -10,7 +10,6 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
-
 public class Turret extends SubsystemBase {
   private TalonFX turret_motor = new TalonFX(21);
   private CANcoder turret_encoder = new CANcoder(31);
@@ -18,19 +17,19 @@ public class Turret extends SubsystemBase {
   private double Ty;
   private boolean Tv;
   private TurretState cTurretState = TurretState.IDLE;
-  private PIDController controller =  new PIDController(0, 0, 0);
+  private PIDController controller = new PIDController(0, 0, 0);
 
   double limelightMountAngleDegrees = 41;
   double limelightLensHeightInches = 25;
   double goalHeightInches = 15; // find acctual height
-  
 
-  enum TurretState {
+  public enum TurretState {
     LOCKING_TARGET, SPIN, FIND_TARGET, IDLE;
   }
 
   /** Creates a new Furret. */
-  public Turret() {}
+  public Turret() {
+  }
 
   @Override
   public void periodic() {
@@ -38,17 +37,20 @@ public class Turret extends SubsystemBase {
     Tx = LimelightHelpers.getTX("limelight");
     Ty = LimelightHelpers.getTY("limelight");
 
-    if (cTurretState == TurretState.SPIN){
+    if (cTurretState == TurretState.SPIN) {
       startMotor(0.1);
-    }
-    else if (cTurretState == TurretState.FIND_TARGET) {
-      if(!targetAvailable()){
+    } else if (cTurretState == TurretState.FIND_TARGET) {
+      if (!targetAvailable()) {
         startMotor(0.01);
+      } else {
+        stopMotor();
+        controller.setSetpoint(targetAngle());
+        startMotor(controller.calculate(getAngle()));
+        if (controller.atSetpoint()) {
+          GoToState(TurretState.IDLE);
+        }
       }
-      stopMotor();
 
-
-      
     }
   }
 
@@ -64,31 +66,29 @@ public class Turret extends SubsystemBase {
     return turret_encoder.getPosition().getValueAsDouble();
   }
 
-  private double getDistance(){
+  private double getDistance() {
     double angleToGoalDegrees = limelightMountAngleDegrees + Ty;
     double angleToGoalRadians = angleToGoalDegrees * (3.14159 / 180.0);
- 
-    //calculate distance
+
+    // calculate distance
     double distanceLLInches = (goalHeightInches - limelightLensHeightInches) / Math.tan(angleToGoalRadians);
     return distanceLLInches;
   }
 
   private double targetAngle() {
-      double distance = getDistance();
-      double numerator = (-1 + Math.sin(Tx*distance)); //need to find 
-      double denominator = (2 + Math.cos(Tx)*distance);
-      double angle = Math.atan2(numerator, denominator);
-      return angle; 
+    double distance = getDistance();
+    double numerator = (-1 + Math.sin(Tx * distance)); // need to find
+    double denominator = (2 + Math.cos(Tx) * distance);
+    double angle = Math.atan2(numerator, denominator);
+    return angle;
   }
 
-  public boolean targetAvailable(){
+  public boolean targetAvailable() {
     return Tv;
   }
 
-
-  public void GoToState( TurretState targetstate){
-   cTurretState = targetstate;
+  public void GoToState(TurretState targetstate) {
+    cTurretState = targetstate;
   }
-
 
 }
